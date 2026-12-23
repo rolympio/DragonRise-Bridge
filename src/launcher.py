@@ -14,7 +14,7 @@ import learn
 import native_hid as nh
 import profiles
 
-VERSION="0.4.0"
+VERSION="0.5.0"
 REPO="https://github.com/rolympio/DragonRise-Bridge"
 RUNKEY=r'Software\Microsoft\Windows\CurrentVersion\Run'
 RUNNAME="DragonRiseBridge"

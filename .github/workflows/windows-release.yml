@@ -57,11 +57,11 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
-          $tag = 'v0.4.0'
+          $tag = 'v0.5.0'
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Release $tag already exists; no files overwritten."
             exit 0
           }
-          gh release create $tag out/DragonRiseBridge-Setup-win64.exe out/SHA256SUMS.txt --target "${{ github.sha }}" --title "DragonRise Bridge 0.4.0" --notes "Instalador gráfico Windows x64, interface nativa, leitura HID e diagnóstico. Testes automatizados de código/empacotamento; validação no controle físico e Roblox ainda não comprovada. ViGEmBus é um driver assinado descontinuado; instalador do aplicativo não assinado."
+          gh release create $tag out/DragonRiseBridge-Setup-win64.exe out/SHA256SUMS.txt --target "${{ github.sha }}" --title "DragonRise Bridge 0.5.0" --notes "Detecção e mapeamento automáticos de qualquer controle USB HID, com ajuste opcional de botões. Testes automatizados de código/empacotamento; validação no controle físico e Roblox ainda não comprovada. ViGEmBus é um driver assinado descontinuado; instalador do aplicativo não assinado."
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed." }

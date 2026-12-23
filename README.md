@@ -1,6 +1,6 @@
 # DragonRise Bridge
 
-**Transforme um joystick USB DragonRise em um controle Xbox virtual para Windows, com configuração automática.**
+**Transforme qualquer joystick/gamepad USB (testado de fábrica com o DragonRise 0079:0006) em um controle Xbox virtual para Windows, com detecção e mapeamento automáticos.**
 
 **[⬇ Baixar o instalador (Windows 10/11 x64)](https://github.com/rolympio/DragonRise-Bridge/releases/latest/download/DragonRiseBridge-Setup-win64.exe)** · [Todas as versões](https://github.com/rolympio/DragonRise-Bridge/releases) · [Página do projeto](https://rolympio.github.io/DragonRise-Bridge/)
 
@@ -10,18 +10,20 @@
 
 1. **Baixe** o instalador pelo link acima (ou em [Releases](https://github.com/rolympio/DragonRise-Bridge/releases/latest)) e execute. Se o SmartScreen avisar "editor desconhecido", clique em *Mais informações → Executar assim mesmo* (o instalador não tem assinatura paga).
 2. **Avance** no assistente. Se o driver ViGEmBus 1.22.0 ainda não existir, ele é baixado do fornecedor oficial, o SHA-256 é verificado e o Windows pede permissão de administrador uma única vez. Deixe marcada a opção de iniciar com o Windows.
-3. **Conecte** o controle USB DragonRise (VID 0079, PID 0006). Pronto: o aplicativo abre e ativa a ponte sozinho, e o Windows passa a ver um Xbox 360 virtual.
+3. **Conecte** o controle USB. Pronto: o aplicativo abre, detecta o controle, mapeia tudo sozinho e o Windows passa a ver um Xbox 360 virtual. Trocar de controle depois também é automático.
 
 Para conferir, clique em **Teste do Windows** e mova os analógicos/botões. Depois abra um jogo ou experiência do Roblox com suporte a gamepad.
 
-**Problemas?** O botão **Diagnóstico** abre o log. Se o controle não aparecer, desconecte e reconecte o USB; se os quatro botões principais estiverem trocados, escolha outro *Perfil dos quatro botões* na janela. Abra uma [issue](https://github.com/rolympio/DragonRise-Bridge/issues) anexando o log.
+**Problemas?** O botão **Diagnóstico** abre o log. Se o controle não aparecer, desconecte e reconecte o USB; se algum botão estiver trocado, use **Ajustar botões (opcional)**: aperte o botão que deve ser cada função; o ajuste fica salvo para aquele modelo (**Restaurar automático** desfaz). Com vários controles conectados, escolha qual usar na lista. Abra uma [issue](https://github.com/rolympio/DragonRise-Bridge/issues) anexando o log.
 
 Não é necessário instalar Python, editar arquivos ou calibrar botão por botão. A janela mostra os controles anunciados pelo descritor HID e o estado atual. Fechar a janela não encerra a ponte; use Pausar para parar. A inicialização automática é opcional e pode ser removida na própria janela.
 
-Por padrão o mapa lê eixos X/Y no analógico esquerdo, Z/Rz no direito, POV e botões numerados conforme o perfil PC Twin Shock. A ordem física dos quatro botões numerados pode variar mesmo com o mesmo VID/PID; há perfis completos alternativos na interface, sem calibração individual. O aplicativo nunca tenta contornar bloqueios de jogos, não injeta DLLs nos jogos e não desativa proteções do Windows.
+O mapeamento é deduzido do descritor HID: primeiro par de eixos = analógico esquerdo, próximo par = direito, hat = direcional, botões na ordem padrão do Xbox. É um palpite educado: um modelo fora do padrão pode sair com botões trocados até usar o Ajuste. Um controle é usado por vez. O aplicativo nunca tenta contornar bloqueios de jogos, não injeta DLLs nos jogos e não desativa proteções do Windows.
 
 ## Arquitetura
 
+- `src/profiles.py`: perfil do usuário > fábrica > dedução pelo descritor.
+- `src/learn.py`: lógica do ajuste aperte-para-mapear.
 - `src/native_hid.py`: HidD/HidP do Windows, HIDAPI, leitura por usage page em vez de um índice de eixo SDL.
 - `src/bridge.py`: estado local, reconexão, dispositivo Xbox virtual via vgamepad.
 - `src/launcher.py`: interface gráfica Tk, status, diagnóstico, ativação/pausa e início com Windows.

@@ -69,7 +69,7 @@ def run():
         if desc is not None:desc.close()
         dev=desc=state=last=None
     try:
-        logging.info('v0.4 HID nativo aguardando DragonRise 0079:0006; perfil %s',preset())
+        logging.info('v0.5 HID nativo aguardando qualquer joystick HID; preset %s',preset())
         status('Aguardando controle USB')
         while not STOP.exists():
             try:
