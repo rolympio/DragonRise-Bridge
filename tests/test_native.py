@@ -44,6 +44,16 @@ class Tests(unittest.TestCase):
         r=s.update({0x35:0},{(1,0):{3,7}});self.assertEqual(r[3],1);self.assertEqual(r[-1],('A',));self.assertEqual(r[4],1)
         r=s.update({0x30:255},{(2,0):{2}});self.assertEqual(r[3],1);self.assertEqual(r[-1],('A','B'))
         r=s.update({0x35:127},{(1,0):set()});self.assertEqual(r[3],0);self.assertEqual(r[-1],('B',));self.assertEqual(r[4],0)
+    def test_profile_axis_trigger(self):
+        d=SimpleNamespace(axis_caps={u:SimpleNamespace(LogicalMin=0,LogicalMax=255) for u in (0x30,0x31,0x32)})
+        prof={'left':(0x30,0x31),'right':None,'lt':('axis',0x32),'rt':None,'buttons':{}}
+        s=n.InputState(d,profile=prof)
+        self.assertEqual(s.update({0x32:255},{})[4],1.0);self.assertEqual(s.update({0x32:0},{})[4],0.0)
+        self.assertEqual(s.update({0x32:127},{})[4],127/255)
+    def test_profile_remap(self):
+        d=SimpleNamespace(axis_caps={0x30:SimpleNamespace(LogicalMin=0,LogicalMax=255)})
+        prof={'left':(0x30,0x31),'right':None,'lt':None,'rt':None,'buttons':{1:'B'}}
+        self.assertEqual(n.InputState(d,profile=prof).update({},{(0,0):{1,5}})[-1],('B',))
     def test_hat_null(self):
         d=SimpleNamespace(axis_caps={0x39:SimpleNamespace(LogicalMin=1,LogicalMax=8)})
         s=n.InputState(d);self.assertEqual(s.update({0x39:1},{})[-1],('UP',))

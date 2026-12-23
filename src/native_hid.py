@@ -70,6 +70,17 @@ PRESETS={'padrao':STANDARD,'ngs':{**STANDARD,1:'X',2:'Y',3:'A',4:'B'},
 HAT=[('UP',),('UP','RIGHT'),('RIGHT',),('RIGHT','DOWN'),('DOWN',),
      ('DOWN','LEFT'),('LEFT',),('LEFT','UP')]
 
+def profile_report(profile,values,trig,buttons,hat):
+    get=lambda u:values.get(u,0.)
+    def stick(pair):return (get(pair[0]),-get(pair[1])) if pair else (0.,0.)
+    def trigger(t):
+        if not t:return 0.
+        return float(t[1] in buttons) if t[0]=='button' else trig.get(t[1],0.)
+    out={profile['buttons'][i] for i in buttons if i in profile['buttons']}
+    if hat is not None and 0<=hat<=7:out.update(HAT[hat])
+    lx,ly=stick(profile['left']);rx,ry=stick(profile['right'])
+    return lx,ly,rx,ry,trigger(profile['lt']),trigger(profile['rt']),tuple(sorted(out))
+
 def make_report(values,buttons,hat,preset='padrao',present=(),button_ids=()):
     """Values keyed by HID usage, already normalized. Buttons numbered from 1."""
     get=lambda u:values.get(u,0.)
@@ -162,14 +173,17 @@ class Descriptor:
         return axes,groups
 
 class InputState:
-    def __init__(self,descriptor,preset='padrao'):
+    def __init__(self,descriptor,preset='padrao',profile=None):
         self.desc=descriptor;self.values={};self.button_groups={};self.hat=None
-        self.preset=preset;self.rz_seen=False
+        self.preset=preset;self.rz_seen=False;self.profile=profile;self.trig={}
+        self.trig_usages={t[1] for t in (profile['lt'],profile['rt']) if t and t[0]=='axis'} if profile else set()
     def update(self,axes,groups):
         for usage,raw in axes.items():
             cap=self.desc.axis_caps[usage]
             if usage==0x39:
                 self.hat=raw-cap.LogicalMin if raw is not None and cap.LogicalMin<=raw<=cap.LogicalMax else None
+            elif usage in self.trig_usages:
+                self.trig[usage]=0. if raw is None else max(0.,min(1.,(raw-cap.LogicalMin)/(cap.LogicalMax-cap.LogicalMin))) if cap.LogicalMax>cap.LogicalMin else 0.
             else:
                 self.values[usage]=norm(raw,cap.LogicalMin,cap.LogicalMax)
                 if usage==0x35 and abs(self.values[usage])>.25 and not self.rz_seen:
@@ -177,6 +191,7 @@ class InputState:
                     self.rz_seen=True
         self.button_groups.update(groups)
         buttons=set().union(*self.button_groups.values()) if self.button_groups else set()
+        if self.profile:return profile_report(self.profile,self.values,self.trig,buttons,self.hat)
         return make_report(self.values,buttons,self.hat,self.preset,self.desc.axis_caps,getattr(self.desc,'button_ids',()))
 
 def open_device():
