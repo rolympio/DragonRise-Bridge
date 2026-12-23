@@ -65,4 +65,8 @@ class Tests(unittest.TestCase):
         pad.press_button.assert_called_once_with(button=4096)
         pad.left_trigger_float.assert_called_once_with(value_float=1)
         bridge.neutral(pad);self.assertEqual(pad.reset.call_count,2)
+    def test_pick_first_of_many(self):
+        devs=[{'path':b'a'},{'path':b'b'}]
+        self.assertEqual(n.choose(devs)['path'],b'a');self.assertEqual(n.choose(devs,'b')['path'],b'b')
+        self.assertEqual(n.choose(devs,'zzz')['path'],b'a');self.assertIsNone(n.choose([]))
 if __name__=='__main__':unittest.main()

@@ -194,31 +194,34 @@ class InputState:
         if self.profile:return profile_report(self.profile,self.values,self.trig,buttons,self.hat)
         return make_report(self.values,buttons,self.hat,self.preset,self.desc.axis_caps,getattr(self.desc,'button_ids',()))
 
-def open_device():
+def _p(path):return path.decode('utf-8','replace') if isinstance(path,bytes) else path
+
+def list_devices():
+    import hid
+    return [d for d in hid.enumerate() if d.get('usage_page')==PAGE_DESKTOP and d.get('usage') in (4,5)]
+
+def choose(devs,prefer_path=None):
+    for d in devs:
+        if prefer_path and _p(d['path'])==prefer_path:return d
+    return devs[0] if devs else None
+
+def open_device(prefer_path=None):
+    """Open the preferred joystick/gamepad, else the first usable one. -> (dev,desc,path,info) or None."""
     import hid
     api=WindowsAPI()
-    candidates=[]
-    for dev in hid.enumerate(0x0079,0x0006):
-        desc=None
+    devs=list_devices()
+    first=choose(devs,prefer_path)
+    for d in ([first]+[x for x in devs if x is not first] if first else []):
+        desc=dev=None
         try:
-            desc=Descriptor(api,dev['path'])
-            candidates.append((dev,desc))
+            desc=Descriptor(api,d['path'])
+            dev=hid.device();dev.open_path(d['path']);dev.set_nonblocking(1)
+            logging.info('HID nativo: %s %04x:%04x; tamanho=%s; eixos=%s; botoes=%s',d.get('product_string'),d['vendor_id'],d['product_id'],
+                         desc.caps.InputReportByteLength,{AXES[u]:(hex(u),cap.LogicalMin,cap.LogicalMax) for u,cap in desc.axis_caps.items()},sorted(desc.button_ids))
+            info={'vid':d['vendor_id'],'pid':d['product_id'],'name':d.get('product_string') or 'Controle USB'}
+            return dev,desc,d['path'],info
         except Exception as exc:
+            if dev:dev.close()
             if desc:desc.close()
-            logging.warning('Colecao DragonRise descartada: %s',exc)
-    if len(candidates)>1:
-        for d,p in candidates:p.close()
-        raise RuntimeError('Mais de uma colecao de joystick DragonRise; use somente um controle.')
-    if not candidates:return None
-    d,desc=candidates[0]
-    dev=None
-    try:
-        dev=hid.device();dev.open_path(d['path']);dev.set_nonblocking(1)
-        logging.info('HID nativo: %s; tamanho=%s; eixos=%s; botoes=%s',d.get('product_string'),
-                     desc.caps.InputReportByteLength,
-                     {AXES[u]:(hex(u),cap.LogicalMin,cap.LogicalMax,cap.ReportID,cap.LinkCollection) for u,cap in desc.axis_caps.items()},sorted(desc.button_ids))
-        if 0x35 not in desc.axis_caps:logging.warning('Descritor nao anuncia uso Rz 0x35')
-        return dev,desc,d['path']
-    except Exception:
-        if dev:dev.close()
-        desc.close();raise
+            logging.warning('Colecao HID descartada: %s',exc)
+    return None
