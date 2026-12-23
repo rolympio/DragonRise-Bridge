@@ -1,0 +1,51 @@
+# DragonRise Bridge
+
+**Transforme um joystick USB DragonRise em um controle Xbox virtual para Windows, com configuração automática.**
+
+**[⬇ Baixar o instalador (Windows 10/11 x64)](https://github.com/rolympio/DragonRise-Bridge/releases/latest/download/DragonRiseBridge-Setup-win64.exe)** · [Todas as versões](https://github.com/rolympio/DragonRise-Bridge/releases) · [Página do projeto](https://rolympio.github.io/DragonRise-Bridge/)
+
+> Projeto independente, não afiliado à DragonRise, Microsoft ou Roblox. Versão experimental: testes simulados e de empacotamento não substituem a validação com o aparelho físico. O driver ViGEmBus é assinado, mas descontinuado; não há garantia de aceitação por todos os jogos. O aplicativo/instalador do projeto não tem certificado Authenticode contratado.
+
+## Instalação (3 passos)
+
+1. **Baixe** o instalador pelo link acima (ou em [Releases](https://github.com/rolympio/DragonRise-Bridge/releases/latest)) e execute. Se o SmartScreen avisar "editor desconhecido", clique em *Mais informações → Executar assim mesmo* (o instalador não tem assinatura paga).
+2. **Avance** no assistente. Se o driver ViGEmBus 1.22.0 ainda não existir, ele é baixado do fornecedor oficial, o SHA-256 é verificado e o Windows pede permissão de administrador uma única vez. Deixe marcada a opção de iniciar com o Windows.
+3. **Conecte** o controle USB DragonRise (VID 0079, PID 0006). Pronto: o aplicativo abre e ativa a ponte sozinho, e o Windows passa a ver um Xbox 360 virtual.
+
+Para conferir, clique em **Teste do Windows** e mova os analógicos/botões. Depois abra um jogo ou experiência do Roblox com suporte a gamepad.
+
+**Problemas?** O botão **Diagnóstico** abre o log. Se o controle não aparecer, desconecte e reconecte o USB; se os quatro botões principais estiverem trocados, escolha outro *Perfil dos quatro botões* na janela. Abra uma [issue](https://github.com/rolympio/DragonRise-Bridge/issues) anexando o log.
+
+Não é necessário instalar Python, editar arquivos ou calibrar botão por botão. A janela mostra os controles anunciados pelo descritor HID e o estado atual. Fechar a janela não encerra a ponte; use Pausar para parar. A inicialização automática é opcional e pode ser removida na própria janela.
+
+Por padrão o mapa lê eixos X/Y no analógico esquerdo, Z/Rz no direito, POV e botões numerados conforme o perfil PC Twin Shock. A ordem física dos quatro botões numerados pode variar mesmo com o mesmo VID/PID; há perfis completos alternativos na interface, sem calibração individual. O aplicativo nunca tenta contornar bloqueios de jogos, não injeta DLLs nos jogos e não desativa proteções do Windows.
+
+## Arquitetura
+
+- `src/native_hid.py`: HidD/HidP do Windows, HIDAPI, leitura por usage page em vez de um índice de eixo SDL.
+- `src/bridge.py`: estado local, reconexão, dispositivo Xbox virtual via vgamepad.
+- `src/launcher.py`: interface gráfica Tk, status, diagnóstico, ativação/pausa e início com Windows.
+- `installer/DragonRise.iss`: instalador gráfico Inno Setup.
+- `tests/`: testes determinísticos do parser e mapeamento (sem hardware real).
+
+## Build reproduzível no Windows
+
+O workflow **Windows installer** testa o código, empacota o executável de janela, faz smoke test de dependências, compila o assistente e gera o hash SHA-256. A primeira release é gerada somente depois que o job passa. Se uma versão já existir, ela não é sobrescrita.
+
+Para compilar localmente com Python 3.12 e Inno Setup 6:
+
+```powershell
+$env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = 'true'
+python -m pip install -r requirements-build.txt
+$env:PYTHONPATH = 'src'
+python -m unittest discover -s tests -v
+python scripts/make_icon.py
+python -m PyInstaller --noconfirm --clean --windowed --onedir --name DragonRise --icon installer/dragonrise.ico --collect-binaries vgamepad --collect-submodules vgamepad --paths src src/launcher.py
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/DragonRise.iss
+```
+
+A saída fica em `out/`. O instalador não inclui dados pessoais, logs ou credenciais. Os relatórios de diagnóstico e estado momentâneo ficam localmente em `%LOCALAPPDATA%\DragonRiseRoblox`. Não há telemetria.
+
+## Dependências e direitos
+
+Código do projeto publicado para inspeção; uma licença de reutilização do código próprio ainda deve ser escolhida pelo mantenedor. Dependências mantêm as licenças originais: [HIDAPI](https://github.com/trezor/cython-hidapi), [vgamepad](https://github.com/yannbouteiller/vgamepad), [ViGEmBus](https://github.com/nefarius/ViGEmBus), [Python](https://docs.python.org/3/license.html), [PyInstaller](https://pyinstaller.org/en/stable/license.html) e [Inno Setup](https://jrsoftware.org/isinfo.php). O instalador do driver é baixado do fornecedor original, não redistribuído pelo projeto.

@@ -1,0 +1,67 @@
+name: Windows installer
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'scripts/**', 'installer/**', 'requirements*.txt', 'tests/**', '.github/workflows/windows-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VGAMEPAD_SKIP_VIGEMBUS_INSTALL: 'true'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install dependencies (no virtual driver on CI)
+        run: python -m pip install -r requirements-build.txt
+      - name: Unit tests
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH='src'
+          python -m unittest discover -s tests -v
+      - name: Generate icon
+        run: python scripts/make_icon.py
+      - name: Build windowed app
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name DragonRise --icon installer/dragonrise.ico --collect-binaries vgamepad --collect-submodules vgamepad --paths src src/launcher.py
+      - name: Smoke test executable
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/DragonRise/DragonRise.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "App self-test failed: $($p.ExitCode)" }
+      - name: Compile graphical installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc installer/DragonRise.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
+          $exe = Get-Item out/DragonRiseBridge-Setup-win64.exe
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content out/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DragonRiseBridge-Setup
+          path: out/*
+          if-no-files-found: error
+      - name: Publish first release if absent
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $tag = 'v0.4.0'
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists; no files overwritten."
+            exit 0
+          }
+          gh release create $tag out/DragonRiseBridge-Setup-win64.exe out/SHA256SUMS.txt --target "${{ github.sha }}" --title "DragonRise Bridge 0.4.0" --notes "Instalador gráfico Windows x64, interface nativa, leitura HID e diagnóstico. Testes automatizados de código/empacotamento; validação no controle físico e Roblox ainda não comprovada. ViGEmBus é um driver assinado descontinuado; instalador do aplicativo não assinado."
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed." }

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+out/
+*.spec
+*.log
+status.json
+perfil.txt
+pausado.flag
+installer/dragonrise.ico
+docs/icon.png
