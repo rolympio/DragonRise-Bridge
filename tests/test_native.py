@@ -69,4 +69,7 @@ class Tests(unittest.TestCase):
         devs=[{'path':b'a'},{'path':b'b'}]
         self.assertEqual(n.choose(devs)['path'],b'a');self.assertEqual(n.choose(devs,'b')['path'],b'b')
         self.assertEqual(n.choose(devs,'zzz')['path'],b'a');self.assertIsNone(n.choose([]))
+    def test_xinput_paths_skipped(self):
+        self.assertTrue(n.is_xinput({'path':b'\\?\HID#VID_045E&PID_028E&IG_00#7&1'}))
+        self.assertFalse(n.is_xinput({'path':b'\\?\hid#vid_0079&pid_0006#7&1'}))
 if __name__=='__main__':unittest.main()

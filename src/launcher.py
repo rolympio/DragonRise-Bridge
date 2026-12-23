@@ -14,6 +14,7 @@ import learn
 import native_hid as nh
 import profiles
 
+RESTART_MS=3500  # > the bridge's 1.5 s retry sleep, so the old process sees the pause flag before the new one starts
 VERSION="0.5.0"
 REPO="https://github.com/rolympio/DragonRise-Bridge"
 RUNKEY=r'Software\Microsoft\Windows\CurrentVersion\Run'
@@ -117,7 +118,7 @@ def gui():
     pick_combo=ttk.Combobox(pick_row,textvariable=pick,state='readonly',width=52);pick_combo.pack(side='left',pady=4)
     def choose_pad(_=None):
         p=paths.get(pick.get())
-        if p:bridge.CHOICE.write_text(p,encoding='utf-8');paused();root.after(1500,start_bridge)
+        if p:bridge.CHOICE.write_text(p,encoding='utf-8');paused();root.after(RESTART_MS,start_bridge)
     pick_combo.bind('<<ComboboxSelected>>',choose_pad)
     L={'queue':[],'wait':False,'profile':None,'ident':None}
     ORDER=['A','B','X','Y','LB','RB','BACK','START','L3','R3','LT','RT']
@@ -125,7 +126,7 @@ def gui():
     learn_label=ttk.Label(frame,text='',style='Sub.TLabel',wraplength=620)
     def finish_learn(save):
         if save and L['ident']:
-            profiles.save_profile(*L['ident'],L['profile']);paused();root.after(1500,start_bridge)
+            profiles.save_profile(*L['ident'],L['profile']);paused();root.after(RESTART_MS,start_bridge)
         L['queue']=[];learn_label.config(text='Ajuste salvo para este controle.' if save else '')
     def start_learn():
         d=load_status();c=d.get('controle')
@@ -133,14 +134,14 @@ def gui():
         inv={v:k for k,v in nh.AXES.items()}
         axes={inv[n] for n in (d.get('descriptor') or {}).get('eixos',{}) if n in inv}
         L.update(queue=list(ORDER),wait=True,ident=(c['vid'],c['pid']),
-                 profile=profiles.load_profile(c['vid'],c['pid'],axes,set((d.get('descriptor') or {}).get('botoes',[]))))
+                 profile=profiles.load_profile(c['vid'],c['pid'],axes,set((d.get('descriptor') or {}).get('botoes',[])),bridge.preset()))
     def skip():
         if L['queue']:
             L['queue'].pop(0)
             if not L['queue']:finish_learn(True)
     def restore():
         c=load_status().get('controle')
-        if c:profiles.reset_profile(c['vid'],c['pid']);paused();root.after(1500,start_bridge)
+        if c:L['queue']=[];profiles.reset_profile(c['vid'],c['pid']);paused();root.after(RESTART_MS,start_bridge)
     ttk.Button(adj,text='Ajustar botões (opcional)',command=start_learn).pack(side='left',padx=(0,6))
     ttk.Button(adj,text='Pular',command=skip).pack(side='left',padx=6)
     ttk.Button(adj,text='Cancelar',command=lambda:finish_learn(False)).pack(side='left',padx=6)
@@ -168,6 +169,7 @@ def gui():
             paths.clear();paths.update({f"{x['name']} — {i+1}":x['path'] for i,x in enumerate(pads)})
             pick_combo['values']=list(paths);pick_row.pack(fill='x',after=detected)
         else:pick_row.pack_forget()
+        if L['queue'] and (not c or (c['vid'],c['pid'])!=L['ident']):finish_learn(False)  # pad changed mid-adjust: never save to another model
         if L['queue']:
             held=set((d.get('raw') or {}).get('botoes',[]))
             if L['wait']:L['wait']=bool(held)

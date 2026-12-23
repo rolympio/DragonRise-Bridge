@@ -28,4 +28,15 @@ class Tests(unittest.TestCase):
             self.assertEqual(p.load_profile(0x79,6,{0x30,0x31,0x32,0x35},bt,root=d)['origin'],'fabrica')
             (d/'0001_0002.json').write_text(json.dumps({'buttons':5}))
             self.assertEqual(p.load_profile(1,2,ax,bt,root=d)['origin'],'deduzido')
+    def test_malformed_shapes_fall_back(self):
+        base=p.deduce({0x30,0x31},{1})
+        for bad in ({'lt':['axis']},{'lt':[]},{'left':[[1],[2]]},{'rt':['x',1]},{'right':[1]}):
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d)/'0001_0002.json').write_text(json.dumps({**base,**bad}))
+                self.assertEqual(p.load_profile(1,2,{0x30,0x31},{1},root=Path(d))['origin'],'deduzido',bad)
+    def test_factory_follows_descriptor(self):
+        r=p.factory(0x79,6,'padrao',{0x30,0x31,0x33,0x34},set(range(1,17)))
+        self.assertEqual(r['right'],(0x33,0x34));self.assertEqual(r['buttons'][14],'RIGHT');self.assertNotIn(13,[k for k,v in r['buttons'].items() if v=='GUIDE'])
+        r=p.factory(0x79,6,'padrao',{0x30,0x31,0x32,0x35,0x39},set(range(1,14)))
+        self.assertEqual((r['right'],r['buttons'][13]),((0x32,0x35),'GUIDE'))
 if __name__=='__main__':unittest.main()

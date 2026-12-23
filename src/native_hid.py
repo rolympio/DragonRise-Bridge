@@ -196,9 +196,13 @@ class InputState:
 
 def _p(path):return path.decode('utf-8','replace') if isinstance(path,bytes) else path
 
+def is_xinput(d):
+    # XInput pads (and ViGEm's own virtual Xbox) expose an 'IG_' HID path; skip them so we never read our own output
+    return b'ig_' in (d['path'] if isinstance(d['path'],bytes) else d['path'].encode()).lower()
+
 def list_devices():
     import hid
-    return [d for d in hid.enumerate() if d.get('usage_page')==PAGE_DESKTOP and d.get('usage') in (4,5)]
+    return [d for d in hid.enumerate() if d.get('usage_page')==PAGE_DESKTOP and d.get('usage') in (4,5) and not is_xinput(d)]
 
 def choose(devs,prefer_path=None):
     for d in devs:

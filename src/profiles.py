@@ -19,19 +19,25 @@ def deduce(axes,button_ids):
     return {'name':'Automático','origin':'deduzido','left':(0x30,0x31),'right':right,'lt':lt,'rt':rt,
             'buttons':{i:n for i,n in table.items() if i in button_ids}}
 
-def factory(vid,pid,preset='padrao'):
+def factory(vid,pid,preset='padrao',axes=None,button_ids=None):
     if (vid,pid)!=(0x0079,0x0006):return None
-    return {'name':'DragonRise','origin':'fabrica','left':(0x30,0x31),'right':(0x32,0x35),'lt':('button',7),'rt':('button',8),
-            'buttons':{**nh.PRESETS.get(preset,nh.STANDARD),13:'GUIDE'}}
+    # mirrors the legacy make_report fallbacks: Rx/Ry when Z/Rz are absent, D-pad on buttons 13-16 when there is no hat
+    ax=axes or set();bt=button_ids or set()
+    right=(0x32 if not ax or 0x32 in ax else 0x33,0x35 if not ax or 0x35 in ax else 0x34)
+    buttons={**nh.PRESETS.get(preset,nh.STANDARD)}
+    if ax and 0x39 not in ax and {13,14,15,16}<=bt:buttons.update({13:'UP',14:'RIGHT',15:'DOWN',16:'LEFT'})
+    else:buttons[13]='GUIDE'
+    return {'name':'DragonRise','origin':'fabrica','left':(0x30,0x31),'right':right,'lt':('button',7),'rt':('button',8),'buttons':buttons}
 
 def _path(vid,pid,root):return Path(root or ROOT)/f'{vid:04x}_{pid:04x}.json'
 
 def _valid(d):
     try:
-        trig=lambda t:t is None or (t[0] in('button','axis') and isinstance(t[1],int))
+        pair=lambda t:isinstance(t,tuple) and len(t)==2 and all(isinstance(x,int) for x in t)
+        trig=lambda t:t is None or (pair((0,t[1])) and len(t)==2 and t[0] in('button','axis'))
         return (isinstance(d['buttons'],dict) and all(isinstance(k,int) and v in NAMES for k,v in d['buttons'].items())
-                and len(d['left'])==2 and (d['right'] is None or len(d['right'])==2) and trig(d['lt']) and trig(d['rt']))
-    except (KeyError,TypeError):return False
+                and pair(d['left']) and (d['right'] is None or pair(d['right'])) and trig(d['lt']) and trig(d['rt']))
+    except (KeyError,TypeError,IndexError):return False
 
 def load_profile(vid,pid,axes,button_ids,preset='padrao',root=None):
     try:
@@ -39,8 +45,8 @@ def load_profile(vid,pid,axes,button_ids,preset='padrao',root=None):
         d['buttons']={int(k):v for k,v in d['buttons'].items()}
         for k in('left','right','lt','rt'):d[k]=tuple(d[k]) if d.get(k) is not None else None
         if _valid(d):return {**d,'origin':'usuario'}
-    except (OSError,ValueError,KeyError,TypeError,AttributeError):pass
-    return factory(vid,pid,preset) or deduce(set(axes),set(button_ids))
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,IndexError):pass
+    return factory(vid,pid,preset,set(axes),set(button_ids)) or deduce(set(axes),set(button_ids))
 
 def save_profile(vid,pid,profile,root=None):
     f=_path(vid,pid,root);f.parent.mkdir(parents=True,exist_ok=True)
