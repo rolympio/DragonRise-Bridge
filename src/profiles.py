@@ -45,3 +45,5 @@ def load_profile(vid,pid,axes,button_ids,preset='padrao',root=None):
 def save_profile(vid,pid,profile,root=None):
     f=_path(vid,pid,root);f.parent.mkdir(parents=True,exist_ok=True)
     f.write_text(json.dumps({**profile,'origin':'usuario'}),encoding='utf-8')
+
+def reset_profile(vid,pid,root=None):_path(vid,pid,root).unlink(missing_ok=True)

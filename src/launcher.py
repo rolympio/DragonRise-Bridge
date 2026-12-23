@@ -10,6 +10,9 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from bridge import ROOT, STOP, STATUS
 import bridge
+import learn
+import native_hid as nh
+import profiles
 
 VERSION="0.4.0"
 REPO="https://github.com/rolympio/DragonRise-Bridge"
@@ -65,7 +68,7 @@ def open_joy():
 
 def gui():
     ROOT.mkdir(parents=True,exist_ok=True)
-    root=tk.Tk();root.title("DragonRise Bridge • "+VERSION);root.geometry('700x630');root.minsize(630,570)
+    root=tk.Tk();root.title("DragonRise Bridge • "+VERSION);root.geometry('700x760');root.minsize(630,700)
     root.configure(bg='#101923')
     font=('Segoe UI',11)
     style=ttk.Style(root)
@@ -109,16 +112,40 @@ def gui():
         try:set_autostart(autostart.get())
         except OSError as exc:messagebox.showerror('Inicialização',str(exc));autostart.set(is_autostart())
     ttk.Checkbutton(frame,text='Iniciar automaticamente ao entrar no Windows',variable=autostart,command=toggle).pack(anchor='w',pady=12)
-    profile_row=ttk.Frame(frame);profile_row.pack(fill='x',pady=(0,8))
-    ttk.Label(profile_row,text='Perfil dos quatro botões:').pack(side='left')
-    pr=tk.StringVar(value=bridge.preset())
-    combo=ttk.Combobox(profile_row,textvariable=pr,values=['padrao','ngs','sanwa'],state='readonly',width=12)
-    combo.pack(side='left',padx=8)
-    def change_profile(_=None):
-        PROFILE.write_text(pr.get(),encoding='utf-8')
-        paused()
-        root.after(1500,start_bridge)
-    combo.bind('<<ComboboxSelected>>',change_profile)
+    detected=ttk.Label(frame,text='Controle detectado: aguardando…',wraplength=620);detected.pack(anchor='w')
+    pick_row=ttk.Frame(frame);pick=tk.StringVar();paths={}
+    pick_combo=ttk.Combobox(pick_row,textvariable=pick,state='readonly',width=52);pick_combo.pack(side='left',pady=4)
+    def choose_pad(_=None):
+        p=paths.get(pick.get())
+        if p:bridge.CHOICE.write_text(p,encoding='utf-8');paused();root.after(1500,start_bridge)
+    pick_combo.bind('<<ComboboxSelected>>',choose_pad)
+    L={'queue':[],'wait':False,'profile':None,'ident':None}
+    ORDER=['A','B','X','Y','LB','RB','BACK','START','L3','R3','LT','RT']
+    adj=ttk.Frame(frame);adj.pack(fill='x',pady=6)
+    learn_label=ttk.Label(frame,text='',style='Sub.TLabel',wraplength=620)
+    def finish_learn(save):
+        if save and L['ident']:
+            profiles.save_profile(*L['ident'],L['profile']);paused();root.after(1500,start_bridge)
+        L['queue']=[];learn_label.config(text='Ajuste salvo para este controle.' if save else '')
+    def start_learn():
+        d=load_status();c=d.get('controle')
+        if not c:messagebox.showinfo('Ajustar','Conecte o controle primeiro.');return
+        inv={v:k for k,v in nh.AXES.items()}
+        axes={inv[n] for n in (d.get('descriptor') or {}).get('eixos',{}) if n in inv}
+        L.update(queue=list(ORDER),wait=True,ident=(c['vid'],c['pid']),
+                 profile=profiles.load_profile(c['vid'],c['pid'],axes,set((d.get('descriptor') or {}).get('botoes',[]))))
+    def skip():
+        if L['queue']:
+            L['queue'].pop(0)
+            if not L['queue']:finish_learn(True)
+    def restore():
+        c=load_status().get('controle')
+        if c:profiles.reset_profile(c['vid'],c['pid']);paused();root.after(1500,start_bridge)
+    ttk.Button(adj,text='Ajustar botões (opcional)',command=start_learn).pack(side='left',padx=(0,6))
+    ttk.Button(adj,text='Pular',command=skip).pack(side='left',padx=6)
+    ttk.Button(adj,text='Cancelar',command=lambda:finish_learn(False)).pack(side='left',padx=6)
+    ttk.Button(adj,text='Restaurar automático',command=restore).pack(side='left',padx=6)
+    learn_label.pack(anchor='w')
     ttk.Label(frame,text='O driver ViGEmBus é descontinuado. Compatibilidade depende do jogo.',style='Sub.TLabel',wraplength=580).pack(anchor='w')
     def refresh():
         d=load_status()
@@ -134,6 +161,20 @@ def gui():
             x=max(-1,min(1,x));y=max(-1,min(1,y));cx=60+45*x;cy=60-45*y
             c.coords(dot,cx-7,cy-7,cx+7,cy+7)
         commands.config(text='Botões: '+(', '.join(report[6]) or '—')+f'    •    LT {report[4]:.0%}    RT {report[5]:.0%}')
+        c=d.get('controle') if fresh and not STOP.exists() else None
+        detected.config(text=f"Controle detectado: {c['name']} ({c['vid']:04X}:{c['pid']:04X}) — mapeado automaticamente ({c['origem']})" if c else 'Controle detectado: nenhum (conecte o USB)')
+        pads=d.get('controles') or []
+        if len(pads)>1:
+            paths.clear();paths.update({f"{x['name']} — {i+1}":x['path'] for i,x in enumerate(pads)})
+            pick_combo['values']=list(paths);pick_row.pack(fill='x',after=detected)
+        else:pick_row.pack_forget()
+        if L['queue']:
+            held=set((d.get('raw') or {}).get('botoes',[]))
+            if L['wait']:L['wait']=bool(held)
+            elif learn.next_press(set(),held) is not None:
+                L['profile']=learn.apply(L['profile'],L['queue'].pop(0),learn.next_press(set(),held));L['wait']=True
+                if not L['queue']:finish_learn(True)
+            if L['queue']:learn_label.config(text=f"Aperte o botão que deve ser {L['queue'][0]} (solte antes de seguir)")
         info=d.get('descriptor') or {}
         axes=info.get('eixos') or {}
         descriptor.config(text='Descritor HID: '+(', '.join(axes) if axes else 'aguardando…')+(f"  |  {len(info.get('botoes',[]))} botões" if axes else ''))
