@@ -37,6 +37,12 @@ jobs:
         run: |
           $p = Start-Process -FilePath dist/DragonRise/DragonRise.exe -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "App self-test failed: $($p.ExitCode)" }
+      - name: Fetch ViGEmBus (bundled into the installer, hash verified)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe -OutFile installer/ViGEmBus-1.22.0.exe
+          $h=(Get-FileHash installer/ViGEmBus-1.22.0.exe -Algorithm SHA256).Hash
+          if ($h -ne '89220A7865076B342892F98865F3499FB7C4CFD673159E89D352C360FD014C6A') { throw "ViGEmBus hash mismatch: $h" }
       - name: Compile graphical installer
         shell: pwsh
         run: |

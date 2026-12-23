@@ -9,7 +9,7 @@
 ## Instalação (3 passos)
 
 1. **Baixe** o instalador pelo link acima (ou em [Releases](https://github.com/rolympio/DragonRise-Bridge/releases/latest)) e execute. Se o SmartScreen avisar "editor desconhecido", clique em *Mais informações → Executar assim mesmo* (o instalador não tem assinatura paga).
-2. **Avance** no assistente. Se o driver ViGEmBus 1.22.0 ainda não existir, ele é baixado do fornecedor oficial, o SHA-256 é verificado e o Windows pede permissão de administrador uma única vez. Deixe marcada a opção de iniciar com o Windows.
+2. **Aguarde.** O instalador não faz perguntas: copia o app, instala em silêncio o driver ViGEmBus 1.22.0 (já embutido no instalador, SHA-256 verificado no build, funciona offline) se ele ainda não existir, ativa o início com o Windows e abre o aplicativo. O único aviso será o pedido de administrador do próprio Windows para instalar o driver, que não dá para evitar.
 3. **Conecte** o controle USB. Pronto: o aplicativo abre, detecta o controle, mapeia tudo sozinho e o Windows passa a ver um Xbox 360 virtual. Trocar de controle depois também é automático.
 
 Para conferir, clique em **Teste do Windows** e mova os analógicos/botões. Depois abra um jogo ou experiência do Roblox com suporte a gamepad.
@@ -50,4 +50,4 @@ A saída fica em `out/`. O instalador não inclui dados pessoais, logs ou creden
 
 ## Dependências e direitos
 
-O código do projeto é licenciado sob a [GNU AGPL-3.0](LICENSE). Dependências mantêm as licenças originais: [HIDAPI](https://github.com/trezor/cython-hidapi), [vgamepad](https://github.com/yannbouteiller/vgamepad), [ViGEmBus](https://github.com/nefarius/ViGEmBus), [Python](https://docs.python.org/3/license.html), [PyInstaller](https://pyinstaller.org/en/stable/license.html) e [Inno Setup](https://jrsoftware.org/isinfo.php). O instalador do driver é baixado do fornecedor original, não redistribuído pelo projeto.
+O código do projeto é licenciado sob a [GNU AGPL-3.0](LICENSE). Dependências mantêm as licenças originais: [HIDAPI](https://github.com/trezor/cython-hidapi), [vgamepad](https://github.com/yannbouteiller/vgamepad), [ViGEmBus](https://github.com/nefarius/ViGEmBus), [Python](https://docs.python.org/3/license.html), [PyInstaller](https://pyinstaller.org/en/stable/license.html) e [Inno Setup](https://jrsoftware.org/isinfo.php). O instalador do driver ViGEmBus (BSD-3-Clause) vem embutido sem alterações, com o hash do fornecedor verificado no build.
