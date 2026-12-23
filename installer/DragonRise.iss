@@ -1,5 +1,5 @@
 #define MyAppName "DragonRise Bridge"
-#define MyAppVersion "0.5.0"
+#define MyAppVersion "0.5.1"
 #define MyAppExeName "DragonRise.exe"
 [Setup]
 AppId={{9B0BFECE-3E55-494F-AB05-B22246B63F93}

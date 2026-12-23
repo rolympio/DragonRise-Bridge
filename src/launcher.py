@@ -15,7 +15,7 @@ import native_hid as nh
 import profiles
 
 RESTART_MS=3500  # > the bridge's 1.5 s retry sleep, so the old process sees the pause flag before the new one starts
-VERSION="0.5.0"
+VERSION="0.5.1"
 REPO="https://github.com/rolympio/DragonRise-Bridge"
 RUNKEY=r'Software\Microsoft\Windows\CurrentVersion\Run'
 RUNNAME="DragonRiseBridge"
